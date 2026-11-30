@@ -17,11 +17,9 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
       -webkit-tap-highlight-color: transparent;
     }
-    /* 隱藏橫向捲軸但保留觸控滑動 */
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-    /* 聊天室細緻捲軸 */
     .chat-scroll::-webkit-scrollbar { width: 5px; }
     .chat-scroll::-webkit-scrollbar-track { background: transparent; }
     .chat-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
@@ -41,13 +39,13 @@
       <input
         id="urlInput"
         type="url"
-        placeholder="貼上老師的網頁網址（GitHub / 一般網站皆可）..."
+        placeholder="貼上老師的公開網頁網址（GitHub / GitHub Pages / 一般網站）..."
         class="w-full bg-transparent text-xs sm:text-sm text-slate-100 placeholder-slate-400 focus:outline-none select-text"
       />
       <button onclick="document.getElementById('urlInput').value=''" class="text-slate-400 hover:text-slate-200 px-1 text-xs" title="清除">✕</button>
     </div>
 
-    <!-- 兩個核心按鈕 + 輔助功能 -->
+    <!-- 核心按鈕區 -->
     <button
       id="openUrlBtn"
       onclick="loadFromUrl()"
@@ -86,7 +84,6 @@
 
     <!-- 2. 左側 80%：純淨網頁預覽與原始碼檢視 -->
     <section class="w-[80%] h-full flex flex-col border-r border-slate-800 bg-slate-950 min-w-0">
-      <!-- 預覽子工具列 -->
       <div class="h-9 shrink-0 bg-slate-900/80 border-b border-slate-800 px-3 flex items-center justify-between text-xs">
         <div class="flex items-center gap-1.5">
           <button
@@ -104,10 +101,9 @@
             HTML 原始碼
           </button>
         </div>
-        <span id="statusIndicator" class="text-slate-400 truncate max-w-[55%]">已載入範例網頁，可隨時貼上網址或修改</span>
+        <span id="statusIndicator" class="text-slate-400 truncate max-w-[60%]">已載入範例網頁，可隨時貼上網址或修改</span>
       </div>
 
-      <!-- 預覽與原始碼容器 -->
       <div class="flex-1 min-h-0 relative bg-white">
         <iframe
           id="previewFrame"
@@ -126,18 +122,16 @@
 
     <!-- 3 & 4. 右側 20%：單一整合聊天室（區塊分析 + 指令對話 + 輸入框） -->
     <aside class="w-[20%] h-full flex flex-col bg-slate-900 min-w-0">
-      <!-- 聊天室標題列 -->
       <div class="h-9 shrink-0 px-2.5 border-b border-slate-800 flex items-center justify-between bg-slate-900">
         <span class="text-xs font-bold text-amber-400 truncate">AI 區塊分析與指令</span>
         <span id="blockCountBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">0 區塊</span>
       </div>
 
-      <!-- 聊天室訊息捲動區（上方為自動分析的區塊清單，下方為修改對話紀錄） -->
       <div id="chatContainer" class="flex-1 min-h-0 overflow-y-auto chat-scroll p-2 space-y-2.5 select-text">
         <!-- 動態生成分析卡片與對話紀錄 -->
       </div>
 
-      <!-- 快捷指令膠囊（可左右滑動） -->
+      <!-- 快捷指令膠囊 -->
       <div class="shrink-0 px-2 pt-1.5 pb-1 border-t border-slate-800/80 bg-slate-900">
         <div class="flex gap-1 overflow-x-auto no-scrollbar text-[11px]">
           <button onclick="fillExample('改成「我的網頁」')" class="shrink-0 px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer">改文字</button>
@@ -148,7 +142,7 @@
         </div>
       </div>
 
-      <!-- 4. 下方指令輸入區 -->
+      <!-- 下方指令輸入區 -->
       <div class="shrink-0 p-2 bg-slate-950 border-t border-slate-800">
         <div class="flex flex-col gap-1.5">
           <textarea
@@ -248,32 +242,25 @@
 
     let currentHtml = DEFAULT_HTML;
     let historyStack = [];
-    let detectedBlocks = []; // 儲存解析後的區塊資訊與 DOM 選擇器對應
-    let chatMessages = [];   // 聊天室對話紀錄
-
-    // 52 個英文字母序列：A-Z (0..25), a-z (26..51)
-    const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+    let detectedBlocks = [];
+    let chatMessages = [];
 
     // ==========================================
     // 2. 嚴格進位編號產生器：(0~10)(A~Z, a~z)(0~10)
-    // 規則：0A0 -> ... -> 0A10 -> 0a0 -> ... -> 0a10 -> 0B0 -> ... -> 0z10 -> 1A0
     // ==========================================
     function generateBlockCode(index) {
-      // 每個字母搭配 0~10 共 11 個數字
       const numPerLetter = 11;
-      // 觀察進位順序：0A0..0A10 -> 0a0..0a10 -> 0B0..0B10 -> 0b0..0b10 ... -> 0Z0..0Z10 -> 0z0..0z10 -> 1A0
-      // 順序為：A(0), a(1), B(2), b(3), ..., Z(50), z(51) 共 52 個字母槽位
       const totalLetterSlots = 52;
-      const itemsPerPrefix = totalLetterSlots * numPerLetter; // 52 * 11 = 572
+      const itemsPerPrefix = totalLetterSlots * numPerLetter;
 
       const prefixNum = Math.floor(index / itemsPerPrefix);
-      if (prefixNum > 10) return `10z10+`; // 超出上限保護
+      if (prefixNum > 10) return `10z10+`;
 
       const remAfterPrefix = index % itemsPerPrefix;
       const letterSlot = Math.floor(remAfterPrefix / numPerLetter);
       const suffixNum = remAfterPrefix % numPerLetter;
 
-      const pairIndex = Math.floor(letterSlot / 2); // 0..25 (A..Z)
+      const pairIndex = Math.floor(letterSlot / 2);
       const isLower = (letterSlot % 2) === 1;
       const baseChar = String.fromCharCode(65 + pairIndex);
       const letterChar = isLower ? baseChar.toLowerCase() : baseChar;
@@ -342,14 +329,12 @@
       const parser = new DOMParser();
       const doc = parser.parseFromString(currentHtml, 'text/html');
 
-      // 篩選有意義的視覺與互動區塊，避免無意義的空包裝層過度碎片化
       const candidateSelector = 'header, nav, main, section, article, footer, h1, h2, h3, h4, h5, h6, p, button, a, img, form, input, textarea, select, ul, ol, table, div.card, div.hero, div.container, div[id], div[class]';
       const rawNodes = Array.from(doc.body.querySelectorAll(candidateSelector));
 
       const filteredNodes = rawNodes.filter(el => {
         const tag = el.tagName.toLowerCase();
         if (['script', 'style', 'noscript', 'meta', 'link'].includes(tag)) return false;
-        // 過濾掉純粹只包一層且沒有直接文字/特殊語意的通用 div
         if (tag === 'div') {
           const hasDirectText = Array.from(el.childNodes).some(n => n.nodeType === 3 && n.textContent.trim().length > 0);
           const cls = (el.className || '').toLowerCase();
@@ -362,7 +347,6 @@
       detectedBlocks = [];
       filteredNodes.forEach((el, idx) => {
         const code = generateBlockCode(idx);
-        // 在內部記憶體 DOM 標記 data-ai-id 以便精準回寫，但預覽與下載時保持純淨
         el.setAttribute('data-ai-block', code);
         detectedBlocks.push({
           code,
@@ -372,15 +356,12 @@
         });
       });
 
-      // 將帶有 data-ai-block 的結構存回內部追蹤（預覽 iframe 完全不顯示任何視覺浮標）
       const internalSerialized = '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
       currentHtml = internalSerialized;
 
-      // 渲染左側純淨預覽（不加任何視覺編號浮標）
       const frame = document.getElementById('previewFrame');
       frame.srcdoc = getCleanHtmlString(currentHtml);
 
-      // 更新原始碼檢視區（顯示純淨無污染的 HTML）
       document.getElementById('codeViewer').value = getCleanHtmlString(currentHtml);
       document.getElementById('blockCountBadge').textContent = `${detectedBlocks.length} 區塊`;
       document.getElementById('undoBtn').disabled = historyStack.length === 0;
@@ -405,7 +386,6 @@
       const container = document.getElementById('chatContainer');
       let html = '';
 
-      // 系統自動掃描的區塊清單氣泡
       html += `
         <div class="bg-slate-800/90 border border-slate-700 rounded-xl p-2 space-y-1.5">
           <div class="flex items-center justify-between">
@@ -432,7 +412,6 @@
         </div>
       `;
 
-      // 對話與修改紀錄氣泡
       chatMessages.forEach(msg => {
         if (msg.role === 'user') {
           html += `
@@ -462,7 +441,6 @@
     function selectBlockCode(code) {
       const input = document.getElementById('commandInput');
       const currentVal = input.value.trim();
-      // 若已有其他編號開頭則替換，否則加在最前面
       const cleaned = currentVal.replace(/^(10|[0-9])[A-Za-z](10|[0-9])\s*/i, '');
       input.value = `${code} ${cleaned}`;
       input.focus();
@@ -499,7 +477,6 @@
     function extractColor(text) {
       const hexMatch = text.match(/#[0-9a-fA-F]{3,6}/);
       if (hexMatch) return hexMatch[0];
-      // 優先比對較長的顏色詞（例如先比對「淺藍」再比對「藍」）
       const sortedKeys = Object.keys(COLOR_MAP).sort((a, b) => b.length - a.length);
       for (const k of sortedKeys) {
         if (text.includes(k)) return COLOR_MAP[k];
@@ -518,7 +495,6 @@
       const parser = new DOMParser();
       const doc = parser.parseFromString(currentHtml, 'text/html');
 
-      // 1. 偵測指令中的區塊編號（注意大小寫區分：0A0 與 0a0 是不同區塊！）
       const codeMatch = rawCmd.match(/\b((?:10|[0-9])[A-Za-z](?:10|[0-9]))\b/);
       let targetEl = null;
       let targetCode = null;
@@ -530,13 +506,11 @@
         instructionBody = rawCmd.replace(codeMatch[0], '').trim();
       }
 
-      // 儲存復原點
       historyStack.push(currentHtml);
       if (historyStack.length > 25) historyStack.shift();
 
       const actionsDone = [];
 
-      // 2. 全域或指定目標執行智慧修改
       if (!targetEl && codeMatch) {
         historyStack.pop();
         chatMessages.push({
@@ -548,7 +522,6 @@
         return;
       }
 
-      // 若未指定編號，嘗試全域語意指令（如：把「舊字」改成「新字」、深色模式）
       if (!targetEl) {
         const globalReplace = rawCmd.match(/把[「"'](.+?)[」"'](?:改成|改為|替換成)[「"'](.*?)[」"']/);
         if (globalReplace) {
@@ -568,7 +541,6 @@
           doc.body.style.color = '#f8fafc';
           actionsDone.push('已將全頁切換為深色背景模式');
         } else {
-          // 預設套用到第一個主要標題或容器
           targetEl = doc.querySelector('[data-ai-block="0A1"]') || doc.querySelector('[data-ai-block="0A0"]');
           targetCode = targetEl ? targetEl.getAttribute('data-ai-block') : '全頁';
         }
@@ -577,7 +549,6 @@
       if (targetEl) {
         const cmd = instructionBody;
 
-        // (A) 隱藏 / 顯示 / 刪除
         if (/刪除|移除/.test(cmd) && !/文字/.test(cmd)) {
           targetEl.remove();
           actionsDone.push(`已刪除區塊 ${targetCode}`);
@@ -591,7 +562,6 @@
             actionsDone.push(`已重新顯示區塊 ${targetCode}`);
           }
 
-          // (B) 文字與連結網址修改
           const textMatch = cmd.match(/(?:改成|改為|修改成|文字改|內容改|標題改)[：:\s]*[「"'](.*?)[」"']/) ||
                             cmd.match(/[「"'](.+?)[」"']/);
           if (textMatch && !/新增/.test(cmd)) {
@@ -601,7 +571,6 @@
             } else if (targetEl.tagName.toLowerCase() === 'img') {
               targetEl.alt = newText;
             } else {
-              // 若內部有純文字子元素（例如 header 裡的 strong），優先更新標題層，避免清掉導覽列
               const headingChild = targetEl.querySelector('h1, h2, h3, h4, strong, span');
               if (headingChild && targetEl.children.length > 1 && ['header', 'section', 'div', 'article'].includes(targetEl.tagName.toLowerCase())) {
                 headingChild.textContent = newText;
@@ -618,13 +587,11 @@
             actionsDone.push(`超連結網址已改為 ${hrefMatch[1]}`);
           }
 
-          // (C) 背景顏色與文字顏色智慧判斷
           const bgSegment = cmd.match(/(?:背景|底色)[^，,。\s]*/);
           if (bgSegment) {
             const bgColor = extractColor(bgSegment[0]);
             if (bgColor) {
               targetEl.style.backgroundColor = bgColor;
-              // 自動對比度保護：深色背景自動搭配白字
               if (['#0f172a', '#1e3a8a', '#991b1b', '#166534', '#334155', '#4f46e5'].includes(bgColor)) {
                 targetEl.style.color = '#ffffff';
               }
@@ -640,7 +607,6 @@
               actionsDone.push(`文字顏色改為 ${fgColor}`);
             }
           } else if (!bgSegment) {
-            // 若指令只寫「改紅色」或「變藍色」，依元件類型自動決定改背景或字色
             const singleColor = extractColor(cmd);
             if (singleColor && /(?:改|變|換)/.test(cmd)) {
               const isBox = ['button', 'header', 'footer', 'section', 'div', 'nav'].includes(targetEl.tagName.toLowerCase());
@@ -654,7 +620,6 @@
             }
           }
 
-          // (D) 字體大小與粗細
           const pxMatch = cmd.match(/(\d+)\s*px/i);
           if (pxMatch) {
             targetEl.style.fontSize = `${pxMatch[1]}px`;
@@ -671,7 +636,6 @@
             actionsDone.push('套用粗體');
           }
 
-          // (E) 對齊、圓角、陰影、美化
           if (/置中|居中/.test(cmd)) {
             targetEl.style.textAlign = 'center';
             if (getComputedStyle(targetEl).display === 'flex') targetEl.style.justifyContent = 'center';
@@ -700,7 +664,6 @@
             actionsDone.push('已自動套用圓角、內距與質感陰影美化');
           }
 
-          // (F) 新增子元件（按鈕、段落、標題）
           if (/新增/.test(cmd)) {
             const labelMatch = cmd.match(/[「"'](.+?)[」"']/);
             const label = labelMatch ? labelMatch[1] : '新按鈕';
@@ -740,52 +703,171 @@
     }
 
     // ==========================================
-    // 6. 載入外部網址（GitHub Raw 自動轉換 + 多通道抓取）
+    // 6. 強化版公開網址抓取引擎（支援 GitHub API + 五重備援通道）
     // ==========================================
-    function normalizeTargetUrl(rawUrl) {
-      let url = rawUrl.trim();
-      if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
-      // 自動將 GitHub 檢視頁面轉換為 raw.githubusercontent.com
-      if (url.includes('github.com/') && url.includes('/blob/')) {
-        url = url.replace('https://github.com/', 'https://raw.githubusercontent.com/').replace('/blob/', '/');
+    function parseGitHubInfo(url) {
+      try {
+        const u = new URL(url);
+        if (u.hostname !== 'github.com') return null;
+        const parts = u.pathname.split('/').filter(Boolean);
+        // 格式 1: github.com/owner/repo (專案首頁 -> 預設抓 index.html)
+        if (parts.length === 2) {
+          return { owner: parts[0], repo: parts[1], branch: 'HEAD', path: 'index.html', isRepoRoot: true };
+        }
+        // 格式 2: github.com/owner/repo/blob/branch/path/to/file.html
+        if (parts.length >= 5 && (parts[2] === 'blob' || parts[2] === 'raw')) {
+          return {
+            owner: parts[0],
+            repo: parts[1],
+            branch: parts[3],
+            path: parts.slice(4).join('/'),
+            isRepoRoot: false
+          };
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function decodeBase64Utf8(base64Str) {
+      const cleanB64 = base64Str.replace(/\s+/g, '');
+      const binaryStr = atob(cleanB64);
+      const bytes = new Uint8Array(binaryStr.length);
+      for (let i = 0; i < binaryStr.length; i++) {
+        bytes[i] = binaryStr.charCodeAt(i);
       }
-      return url;
+      return new TextDecoder('utf-8').decode(bytes);
+    }
+
+    async function fetchWithTimeout(resource, options = {}, timeoutMs = 8000) {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const response = await fetch(resource, { ...options, signal: controller.signal });
+        clearTimeout(id);
+        return response;
+      } catch (error) {
+        clearTimeout(id);
+        throw error;
+      }
     }
 
     async function loadFromUrl() {
       const urlInput = document.getElementById('urlInput');
-      const rawUrl = urlInput.value.trim();
+      let rawUrl = urlInput.value.trim();
       if (!rawUrl) {
         alert('請先在上方輸入老師的網頁網址！');
         return;
       }
+      if (!/^https?:\/\//i.test(rawUrl)) rawUrl = 'https://' + rawUrl;
 
-      const targetUrl = normalizeTargetUrl(rawUrl);
       const btn = document.getElementById('openUrlBtn');
       const status = document.getElementById('statusIndicator');
       btn.disabled = true;
-      btn.textContent = '載入中...';
-      status.textContent = `正在抓取：${targetUrl}`;
-
-      const proxies = [
-        targetUrl,
-        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
-        `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`
-      ];
+      btn.textContent = '抓取中...';
 
       let fetchedHtml = null;
-      for (const endpoint of proxies) {
-        try {
-          const res = await fetch(endpoint);
-          if (res.ok) {
-            const text = await res.text();
-            if (text && text.trim().length > 0) {
-              fetchedHtml = text;
-              break;
+      let resolvedBaseUrl = rawUrl;
+      let sourceMethod = '';
+
+      // 通道 A：若是 GitHub 網址，優先走 Raw 與 GitHub REST API（完全免代理、支援 CORS）
+      const ghInfo = parseGitHubInfo(rawUrl);
+      if (ghInfo) {
+        status.textContent = `偵測到 GitHub 專案，正在透過 API 讀取 ${ghInfo.path}...`;
+        const candidatePaths = ghInfo.isRepoRoot ? ['index.html', 'index.htm'] : [ghInfo.path];
+        const candidateBranches = ghInfo.branch === 'HEAD' ? ['main', 'master'] : [ghInfo.branch];
+
+        for (const p of candidatePaths) {
+          // 1. 嘗試 raw.githubusercontent.com
+          for (const b of candidateBranches) {
+            const rawGhUrl = `https://raw.githubusercontent.com/${ghInfo.owner}/${ghInfo.repo}/${b}/${p}`;
+            try {
+              const res = await fetchWithTimeout(rawGhUrl, {}, 6000);
+              if (res.ok) {
+                const text = await res.text();
+                if (text && text.trim().length > 0) {
+                  fetchedHtml = text;
+                  resolvedBaseUrl = rawGhUrl;
+                  sourceMethod = `GitHub Raw (${b}/${p})`;
+                  break;
+                }
+              }
+            } catch (e) {}
+          }
+          if (fetchedHtml) break;
+
+          // 2. 嘗試 GitHub Contents REST API（Base64 解碼）
+          const apiUrl = ghInfo.branch === 'HEAD'
+            ? `https://api.github.com/repos/${ghInfo.owner}/${ghInfo.repo}/contents/${p}`
+            : `https://api.github.com/repos/${ghInfo.owner}/${ghInfo.repo}/contents/${p}?ref=${encodeURIComponent(ghInfo.branch)}`;
+          try {
+            const apiRes = await fetchWithTimeout(apiUrl, {
+              headers: { 'Accept': 'application/vnd.github.v3+json' }
+            }, 6000);
+            if (apiRes.ok) {
+              const data = await apiRes.json();
+              if (data && data.content && data.encoding === 'base64') {
+                fetchedHtml = decodeBase64Utf8(data.content);
+                resolvedBaseUrl = data.download_url || rawUrl;
+                sourceMethod = `GitHub REST API (${p})`;
+                break;
+              }
+            }
+          } catch (e) {}
+        }
+      }
+
+      // 通道 B：一般公開網站或 GitHub Pages 的五重備援抓取通道
+      if (!fetchedHtml) {
+        status.textContent = `正在透過多通道代理抓取公開網頁...`;
+        const proxyStrategies = [
+          {
+            name: '直連模式',
+            run: async () => {
+              const r = await fetchWithTimeout(rawUrl, {}, 5000);
+              return r.ok ? await r.text() : null;
+            }
+          },
+          {
+            name: 'AllOrigins JSON 通道',
+            run: async () => {
+              const r = await fetchWithTimeout(`https://api.allorigins.win/get?url=${encodeURIComponent(rawUrl)}`, {}, 7000);
+              if (!r.ok) return null;
+              const j = await r.json();
+              return j && j.contents ? j.contents : null;
+            }
+          },
+          {
+            name: 'AllOrigins Raw 通道',
+            run: async () => {
+              const r = await fetchWithTimeout(`https://api.allorigins.win/raw?url=${encodeURIComponent(rawUrl)}`, {}, 7000);
+              return r.ok ? await r.text() : null;
+            }
+          },
+          {
+            name: 'CorsProxy 通道',
+            run: async () => {
+              const r = await fetchWithTimeout(`https://corsproxy.io/?${encodeURIComponent(rawUrl)}`, {}, 7000);
+              return r.ok ? await r.text() : null;
+            }
+          },
+          {
+            name: 'CodeTabs 通道',
+            run: async () => {
+              const r = await fetchWithTimeout(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(rawUrl)}`, {}, 7000);
+              return r.ok ? await r.text() : null;
             }
           }
-        } catch (err) {
-          // 繼續嘗試下一個備援通道
+        ];
+
+        for (const strategy of proxyStrategies) {
+          try {
+            const text = await strategy.run();
+            if (text && text.trim().length > 0 && !text.includes('Access denied |')) {
+              fetchedHtml = text;
+              sourceMethod = strategy.name;
+              break;
+            }
+          } catch (e) {}
         }
       }
 
@@ -793,29 +875,29 @@
       btn.textContent = '開啟連結';
 
       if (!fetchedHtml) {
-        status.textContent = '無法直接讀取該網址（可能需登入或網站阻擋跨域），請改用「貼上源碼」';
+        status.textContent = '無法直接讀取（網站可能設為私人/需登入），請改用「貼上源碼」';
         chatMessages.push({
           role: 'ai',
-          text: '⚠️ 這個網址受到網站安全限制無法直接讀取（例如需要登入帳號）。請點擊上方「貼上源碼」把網頁原始碼貼進來即可開始修改！',
+          text: '⚠️ 已嘗試 GitHub API 與 5 個公開網頁抓取通道仍無法取得內容。這通常代表該網頁是「私人（Private）專案」或「需要學校帳號登入」。請在另一個分頁登入後複製原始碼，再點上方「貼上源碼」即可正常修改！',
           time: getNowTime()
         });
         renderChatPanel();
         return;
       }
 
-      // 自動補上 <base> 標籤讓外部網站的相對路徑圖片與 CSS 正常顯示
+      // 自動補上 <base> 標籤讓原網頁的外部圖片與 CSS 樣式正常顯示
       const parser = new DOMParser();
       const doc = parser.parseFromString(fetchedHtml, 'text/html');
       if (!doc.querySelector('base')) {
         const baseEl = doc.createElement('base');
-        baseEl.href = targetUrl;
+        baseEl.href = resolvedBaseUrl;
         doc.head.prepend(baseEl);
       }
 
       historyStack.push(currentHtml);
       currentHtml = '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
-      status.textContent = `已成功載入：${targetUrl}`;
-      analyzeAndRender(true, `🎉 已成功載入網頁並重新編排區塊編號！請點擊上方區塊開始修改。`);
+      status.textContent = `已透過「${sourceMethod}」成功載入網頁`;
+      analyzeAndRender(true, `🎉 已透過【${sourceMethod}】成功載入網頁並編排所有區塊編號！點擊上方區塊即可下指令修改。`);
     }
 
     // ==========================================
@@ -827,12 +909,12 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'modified_webpage.html';
+      a.download = 'index.html';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      document.getElementById('statusIndicator').textContent = '已匯出純淨 HTML 檔案（modified_webpage.html）';
+      document.getElementById('statusIndicator').textContent = '已匯出純淨執行檔（index.html），可直接上傳 GitHub';
     }
 
     function undoChange() {
@@ -898,11 +980,10 @@
       return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     }
 
-    // 頁面載入後自動執行初次解析
     window.addEventListener('DOMContentLoaded', () => {
       chatMessages.push({
         role: 'ai',
-        text: '你好！左側是純淨網頁預覽（佔 80% 寬度），上方已自動列出所有偵測到的區塊編號（0A0 起算）。點一下編號就能直接輸入指令修改！',
+        text: '你好！已升級 GitHub API 與五重公開網頁抓取引擎，且下載按鈕會直接匯出成 index.html 方便上傳 GitHub。點擊上方區塊編號即可開始修改！',
         time: getNowTime()
       });
       analyzeAndRender(false);
