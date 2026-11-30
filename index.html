@@ -101,7 +101,7 @@
             HTML 原始碼
           </button>
         </div>
-        <span id="statusIndicator" class="text-slate-400 truncate max-w-[60%]">已載入範例網頁，可隨時貼上網址或修改</span>
+        <span id="statusIndicator" class="text-slate-400 truncate max-w-[60%]">已載入範例網頁，可輸入「關鍵字」搜尋或直接修改</span>
       </div>
 
       <div class="flex-1 min-h-0 relative bg-white">
@@ -134,6 +134,7 @@
       <!-- 快捷指令膠囊 -->
       <div class="shrink-0 px-2 pt-1.5 pb-1 border-t border-slate-800/80 bg-slate-900">
         <div class="flex gap-1 overflow-x-auto no-scrollbar text-[11px]">
+          <button onclick="fillSearchSample()" class="shrink-0 px-2 py-0.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 cursor-pointer">🔍 搜「關鍵字」</button>
           <button onclick="fillExample('改成「我的網頁」')" class="shrink-0 px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer">改文字</button>
           <button onclick="fillExample('背景改淺藍 圓角 置中')" class="shrink-0 px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer">改樣式</button>
           <button onclick="fillExample('字體變大 顏色改深紅')" class="shrink-0 px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer">改字體</button>
@@ -148,7 +149,7 @@
           <textarea
             id="commandInput"
             rows="2"
-            placeholder="點上方編號或輸入如：&#10;0A1 改成「新標題」 置中"
+            placeholder="輸入「關鍵字」找區塊，或：&#10;0A1 改成「新標題」 置中"
             onkeydown="handleCommandKey(event)"
             class="w-full bg-slate-800 border border-slate-700 focus:border-amber-400 rounded-lg p-2 text-xs text-slate-100 placeholder-slate-400 resize-none focus:outline-none select-text leading-snug"
           ></textarea>
@@ -156,7 +157,7 @@
             onclick="executeAiCommand()"
             class="w-full h-8 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold text-xs rounded-lg transition cursor-pointer"
           >
-            執行 AI 修改指令
+            執行 / 搜尋「關鍵字」
           </button>
         </div>
       </div>
@@ -348,11 +349,13 @@
       filteredNodes.forEach((el, idx) => {
         const code = generateBlockCode(idx);
         el.setAttribute('data-ai-block', code);
+        const fullText = (el.innerText || el.textContent || el.getAttribute('alt') || el.getAttribute('placeholder') || '').trim().replace(/\s+/g, ' ');
         detectedBlocks.push({
           code,
           tag: el.tagName.toLowerCase(),
           purpose: inferElementPurpose(el),
-          previewText: (el.innerText || el.textContent || el.getAttribute('alt') || '').trim().replace(/\s+/g, ' ').slice(0, 32)
+          fullText,
+          previewText: fullText.slice(0, 32)
         });
       });
 
@@ -380,7 +383,57 @@
     }
 
     // ==========================================
-    // 4. 右側單一整合聊天室渲染
+    // 4. 智慧模糊比對搜尋引擎（「###」關鍵字查找最接近區塊）
+    // ==========================================
+    function findClosestBlocks(keyword, limit = 3) {
+      const kw = keyword.trim().toLowerCase();
+      if (!kw) return [];
+
+      const scored = detectedBlocks.map(block => {
+        const text = (block.fullText || '').toLowerCase();
+        const purpose = (block.purpose || '').toLowerCase();
+        const combined = `${text} ${purpose}`;
+        let score = 0;
+
+        if (text === kw) {
+          score += 120; // 完全吻合最高分
+        } else if (text.includes(kw)) {
+          // 包含完整關鍵字，越短越精準（避免整頁大容器分數高於具體標題/按鈕）
+          score += 80 + Math.max(0, 30 - Math.min(30, text.length - kw.length));
+        } else if (purpose.includes(kw)) {
+          score += 65;
+        } else {
+          // 計算字元重疊度與連續子字串相似度
+          let matchedChars = 0;
+          for (const ch of kw) {
+            if (combined.includes(ch)) matchedChars++;
+          }
+          if (matchedChars > 0) {
+            score += Math.round((matchedChars / kw.length) * 45);
+          }
+          // 雙字詞組 bonus
+          for (let i = 0; i < kw.length - 1; i++) {
+            const bigram = kw.slice(i, i + 2);
+            if (combined.includes(bigram)) score += 15;
+          }
+        }
+
+        // 具體葉節點元素（標題、按鈕、段落、連結）優先於外層大容器
+        if (['h1', 'h2', 'h3', 'h4', 'button', 'a', 'p', 'strong', 'span'].includes(block.tag)) {
+          score += 10;
+        }
+
+        return { ...block, score };
+      });
+
+      return scored
+        .filter(item => item.score >= 20)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, limit);
+    }
+
+    // ==========================================
+    // 5. 右側單一整合聊天室渲染
     // ==========================================
     function renderChatPanel() {
       const container = document.getElementById('chatContainer');
@@ -391,7 +444,7 @@
           <div class="flex items-center justify-between">
             <span class="text-[11px] font-bold text-sky-400">📋 偵測到的網頁區塊（點擊帶入編號）</span>
           </div>
-          <div class="space-y-1 max-h-56 overflow-y-auto chat-scroll pr-0.5">
+          <div class="space-y-1 max-h-52 overflow-y-auto chat-scroll pr-0.5">
             ${detectedBlocks.length === 0
               ? `<div class="text-[11px] text-slate-400 py-2 text-center">尚未偵測到可編輯區塊</div>`
               : detectedBlocks.map(b => `
@@ -425,7 +478,7 @@
         } else {
           html += `
             <div class="flex flex-col items-start">
-              <div class="bg-slate-800 border border-slate-700 text-slate-200 text-[11px] rounded-xl rounded-tl-sm px-2.5 py-1.5 max-w-[95%] break-words leading-snug">
+              <div class="bg-slate-800 border border-slate-700 text-slate-200 text-[11px] rounded-xl rounded-tl-sm px-2.5 py-1.5 max-w-[96%] break-words leading-snug">
                 ${msg.html ? msg.html : escapeHtml(msg.text)}
               </div>
               <span class="text-[9px] text-slate-500 mt-0.5">${msg.time}</span>
@@ -446,6 +499,13 @@
       input.focus();
     }
 
+    function fillSearchSample() {
+      const input = document.getElementById('commandInput');
+      input.value = '「課程」';
+      input.focus();
+      input.setSelectionRange(1, 3);
+    }
+
     function fillExample(sampleCmd) {
       const input = document.getElementById('commandInput');
       const match = input.value.trim().match(/^((10|[0-9])[A-Za-z](10|[0-9]))/);
@@ -462,7 +522,7 @@
     }
 
     // ==========================================
-    // 5. 升級版 AI 語意判斷與程式碼修改引擎
+    // 6. 升級版 AI 語意判斷、搜尋定位與程式碼修改引擎
     // ==========================================
     const COLOR_MAP = {
       '紅色': '#ef4444', '紅': '#ef4444', '深紅': '#991b1b', '粉紅': '#f472b6', '粉色': '#fbcfe8',
@@ -492,6 +552,51 @@
       chatMessages.push({ role: 'user', text: rawCmd, time: getNowTime() });
       input.value = '';
 
+      // 【新功能】純搜尋模式：當使用者輸入「###」（只包含引號與關鍵字）時，跳出最接近的結果
+      const pureQuoteSearchMatch = rawCmd.match(/^「(.+?)」$/);
+      if (pureQuoteSearchMatch) {
+        const keyword = pureQuoteSearchMatch[1];
+        const matches = findClosestBlocks(keyword, 3);
+
+        if (matches.length === 0) {
+          chatMessages.push({
+            role: 'ai',
+            text: `🔍 找不到與「${keyword}」相關的區塊，請換個關鍵字試試！`,
+            time: getNowTime()
+          });
+        } else {
+          const best = matches[0];
+          const resultHtml = `
+            <div class="space-y-1.5">
+              <div class="text-sky-300 font-bold">🔍 搜尋「${escapeHtml(keyword)}」最接近的結果：</div>
+              ${matches.map((m, i) => `
+                <button
+                  onclick="selectBlockCode('${m.code}')"
+                  class="w-full text-left p-1.5 rounded-lg ${i === 0 ? 'bg-amber-500/15 border-amber-400/70' : 'bg-slate-900/90 border-slate-700'} border hover:border-amber-400 transition flex items-start gap-1.5 cursor-pointer"
+                >
+                  <span class="shrink-0 px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-mono text-[10px] font-bold">
+                    ${m.code}
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-[11px] text-slate-100 leading-tight break-all">${escapeHtml(m.purpose)}</div>
+                    ${i === 0 ? `<div class="text-[10px] text-amber-300 mt-0.5">★ 最相符（點擊直接帶入修改）</div>` : ''}
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+          `;
+          chatMessages.push({
+            role: 'ai',
+            html: resultHtml,
+            text: `找到最接近的區塊：${best.code}`,
+            time: getNowTime()
+          });
+          document.getElementById('statusIndicator').textContent = `搜尋「${keyword}」→ 最接近區塊為 ${best.code}`;
+        }
+        renderChatPanel();
+        return;
+      }
+
       const parser = new DOMParser();
       const doc = parser.parseFromString(currentHtml, 'text/html');
 
@@ -504,6 +609,19 @@
         targetCode = codeMatch[1];
         targetEl = doc.querySelector(`[data-ai-block="${targetCode}"]`);
         instructionBody = rawCmd.replace(codeMatch[0], '').trim();
+      } else {
+        // 支援「目標關鍵字」+ 修改指令（例如：「課程簡介」 改成「關於我們」）
+        const quoteTargetMatch = rawCmd.match(/^「(.+?)」\s*(.+)$/);
+        if (quoteTargetMatch) {
+          const searchKw = quoteTargetMatch[1];
+          const restAction = quoteTargetMatch[2].trim();
+          const bestMatches = findClosestBlocks(searchKw, 1);
+          if (bestMatches.length > 0) {
+            targetCode = bestMatches[0].code;
+            targetEl = doc.querySelector(`[data-ai-block="${targetCode}"]`);
+            instructionBody = restAction;
+          }
+        }
       }
 
       historyStack.push(currentHtml);
@@ -689,7 +807,7 @@
         historyStack.pop();
         chatMessages.push({
           role: 'ai',
-          text: `我收到「${rawCmd}」，但還不確定具體改法。建議加上引號或樣式關鍵字，例如：${targetCode || '0A1'} 改成「新標題」 背景改淺藍 置中`,
+          text: `我收到「${rawCmd}」，若要搜尋區塊請輸入「關鍵字」（例如：「課程」）；若要修改請輸入：${targetCode || '0A1'} 改成「新標題」 背景改淺藍`,
           time: getNowTime()
         });
         renderChatPanel();
@@ -703,18 +821,16 @@
     }
 
     // ==========================================
-    // 6. 強化版公開網址抓取引擎（支援 GitHub API + 五重備援通道）
+    // 7. 強化版公開網址抓取引擎（支援 GitHub API + 五重備援通道）
     // ==========================================
     function parseGitHubInfo(url) {
       try {
         const u = new URL(url);
         if (u.hostname !== 'github.com') return null;
         const parts = u.pathname.split('/').filter(Boolean);
-        // 格式 1: github.com/owner/repo (專案首頁 -> 預設抓 index.html)
         if (parts.length === 2) {
           return { owner: parts[0], repo: parts[1], branch: 'HEAD', path: 'index.html', isRepoRoot: true };
         }
-        // 格式 2: github.com/owner/repo/blob/branch/path/to/file.html
         if (parts.length >= 5 && (parts[2] === 'blob' || parts[2] === 'raw')) {
           return {
             owner: parts[0],
@@ -769,7 +885,6 @@
       let resolvedBaseUrl = rawUrl;
       let sourceMethod = '';
 
-      // 通道 A：若是 GitHub 網址，優先走 Raw 與 GitHub REST API（完全免代理、支援 CORS）
       const ghInfo = parseGitHubInfo(rawUrl);
       if (ghInfo) {
         status.textContent = `偵測到 GitHub 專案，正在透過 API 讀取 ${ghInfo.path}...`;
@@ -777,7 +892,6 @@
         const candidateBranches = ghInfo.branch === 'HEAD' ? ['main', 'master'] : [ghInfo.branch];
 
         for (const p of candidatePaths) {
-          // 1. 嘗試 raw.githubusercontent.com
           for (const b of candidateBranches) {
             const rawGhUrl = `https://raw.githubusercontent.com/${ghInfo.owner}/${ghInfo.repo}/${b}/${p}`;
             try {
@@ -795,7 +909,6 @@
           }
           if (fetchedHtml) break;
 
-          // 2. 嘗試 GitHub Contents REST API（Base64 解碼）
           const apiUrl = ghInfo.branch === 'HEAD'
             ? `https://api.github.com/repos/${ghInfo.owner}/${ghInfo.repo}/contents/${p}`
             : `https://api.github.com/repos/${ghInfo.owner}/${ghInfo.repo}/contents/${p}?ref=${encodeURIComponent(ghInfo.branch)}`;
@@ -816,7 +929,6 @@
         }
       }
 
-      // 通道 B：一般公開網站或 GitHub Pages 的五重備援抓取通道
       if (!fetchedHtml) {
         status.textContent = `正在透過多通道代理抓取公開網頁...`;
         const proxyStrategies = [
@@ -885,7 +997,6 @@
         return;
       }
 
-      // 自動補上 <base> 標籤讓原網頁的外部圖片與 CSS 樣式正常顯示
       const parser = new DOMParser();
       const doc = parser.parseFromString(fetchedHtml, 'text/html');
       if (!doc.querySelector('base')) {
@@ -897,11 +1008,11 @@
       historyStack.push(currentHtml);
       currentHtml = '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
       status.textContent = `已透過「${sourceMethod}」成功載入網頁`;
-      analyzeAndRender(true, `🎉 已透過【${sourceMethod}】成功載入網頁並編排所有區塊編號！點擊上方區塊即可下指令修改。`);
+      analyzeAndRender(true, `🎉 已透過【${sourceMethod}】成功載入網頁並編排所有區塊編號！可輸入「關鍵字」搜尋或直接修改。`);
     }
 
     // ==========================================
-    // 7. 下載純淨原始代碼、復原、貼上源碼與分頁切換
+    // 8. 下載純淨原始代碼、復原、貼上源碼與分頁切換
     // ==========================================
     function downloadCleanHtml() {
       const cleanCode = getCleanHtmlString(currentHtml);
@@ -983,7 +1094,7 @@
     window.addEventListener('DOMContentLoaded', () => {
       chatMessages.push({
         role: 'ai',
-        text: '你好！已升級 GitHub API 與五重公開網頁抓取引擎，且下載按鈕會直接匯出成 index.html 方便上傳 GitHub。點擊上方區塊編號即可開始修改！',
+        text: '你好！現在只要輸入「關鍵字」（例如：「課程」），就會在聊天室跳出最接近的區塊編號與結果；點擊結果卡片即可直接修改！',
         time: getNowTime()
       });
       analyzeAndRender(false);
