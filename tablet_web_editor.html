@@ -28,18 +28,19 @@
 <body class="flex flex-col text-slate-100 select-none">
 
   <!-- 1. 頂部工具列 -->
-  <header class="h-14 shrink-0 bg-slate-900 border-b border-slate-800 px-3 flex items-center gap-2 z-20">
+  <header class="h-14 shrink-0 bg-slate-900 border-b border-slate-800 px-2.5 flex items-center gap-1.5 z-20">
     <div class="flex items-center gap-1.5 shrink-0">
       <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-      <span class="font-bold text-sm tracking-wide text-slate-100 hidden sm:inline">網頁AI修改器</span>
+      <span class="font-bold text-sm tracking-wide text-slate-100 hidden md:inline">網頁AI修改器</span>
     </div>
 
-    <!-- 網址輸入框 -->
+    <!-- 網址 / Google 搜尋二合一輸入框 -->
     <div class="flex-1 min-w-0 flex items-center bg-slate-800 border border-slate-700 rounded-lg px-2.5 h-9 focus-within:border-sky-500">
       <input
         id="urlInput"
-        type="url"
-        placeholder="貼上老師的公開網頁網址（GitHub / GitHub Pages / 一般網站）..."
+        type="text"
+        placeholder="貼上公開網址（GitHub / 一般網站）或輸入關鍵字用 Google 搜尋..."
+        onkeydown="if(event.key==='Enter') handleUrlOrSearch()"
         class="w-full bg-transparent text-xs sm:text-sm text-slate-100 placeholder-slate-400 focus:outline-none select-text"
       />
       <button onclick="document.getElementById('urlInput').value=''" class="text-slate-400 hover:text-slate-200 px-1 text-xs" title="清除">✕</button>
@@ -48,7 +49,7 @@
     <!-- 核心按鈕區 -->
     <button
       id="openUrlBtn"
-      onclick="loadFromUrl()"
+      onclick="handleUrlOrSearch()"
       class="shrink-0 h-9 px-3 bg-sky-600 hover:bg-sky-500 active:scale-95 text-white text-xs sm:text-sm font-medium rounded-lg transition cursor-pointer"
     >
       開啟連結
@@ -62,9 +63,17 @@
     </button>
 
     <button
+      onclick="openBookmarkletModal()"
+      class="shrink-0 h-9 px-2.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-medium rounded-lg transition cursor-pointer"
+      title="取得平板瀏覽器一鍵擷取書籤"
+    >
+      書籤擷取器
+    </button>
+
+    <button
       onclick="openPasteModal()"
       class="shrink-0 h-9 px-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs rounded-lg transition cursor-pointer"
-      title="手動貼上 HTML 原始碼"
+      title="貼上 HTML 原始碼"
     >
       貼上源碼
     </button>
@@ -101,7 +110,7 @@
             HTML 原始碼
           </button>
         </div>
-        <span id="statusIndicator" class="text-slate-400 truncate max-w-[60%]">已載入範例網頁，可輸入「關鍵字」搜尋或直接修改</span>
+        <span id="statusIndicator" class="text-slate-400 truncate max-w-[65%]">已載入範例網頁，可輸入「關鍵字」搜尋運行結果或直接修改</span>
       </div>
 
       <div class="flex-1 min-h-0 relative bg-white">
@@ -120,10 +129,10 @@
       </div>
     </section>
 
-    <!-- 3 & 4. 右側 20%：單一整合聊天室（區塊分析 + 指令對話 + 輸入框） -->
+    <!-- 3 & 4. 右側 20%：單一整合聊天室（區塊運行結果分析 + 指令對話 + 輸入框） -->
     <aside class="w-[20%] h-full flex flex-col bg-slate-900 min-w-0">
       <div class="h-9 shrink-0 px-2.5 border-b border-slate-800 flex items-center justify-between bg-slate-900">
-        <span class="text-xs font-bold text-amber-400 truncate">AI 區塊分析與指令</span>
+        <span class="text-xs font-bold text-amber-400 truncate">AI 區塊運行分析</span>
         <span id="blockCountBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">0 區塊</span>
       </div>
 
@@ -134,7 +143,7 @@
       <!-- 快捷指令膠囊 -->
       <div class="shrink-0 px-2 pt-1.5 pb-1 border-t border-slate-800/80 bg-slate-900">
         <div class="flex gap-1 overflow-x-auto no-scrollbar text-[11px]">
-          <button onclick="fillSearchSample()" class="shrink-0 px-2 py-0.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 cursor-pointer">🔍 搜「關鍵字」</button>
+          <button onclick="fillSearchSample()" class="shrink-0 px-2 py-0.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 cursor-pointer">🔍 搜「運行結果」</button>
           <button onclick="fillExample('改成「我的網頁」')" class="shrink-0 px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer">改文字</button>
           <button onclick="fillExample('背景改淺藍 圓角 置中')" class="shrink-0 px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer">改樣式</button>
           <button onclick="fillExample('字體變大 顏色改深紅')" class="shrink-0 px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 cursor-pointer">改字體</button>
@@ -149,7 +158,7 @@
           <textarea
             id="commandInput"
             rows="2"
-            placeholder="輸入「關鍵字」找區塊，或：&#10;0A1 改成「新標題」 置中"
+            placeholder="輸入「關鍵字」查運行結果，或：&#10;0A1 改成「新標題」 置中"
             onkeydown="handleCommandKey(event)"
             class="w-full bg-slate-800 border border-slate-700 focus:border-amber-400 rounded-lg p-2 text-xs text-slate-100 placeholder-slate-400 resize-none focus:outline-none select-text leading-snug"
           ></textarea>
@@ -157,7 +166,7 @@
             onclick="executeAiCommand()"
             class="w-full h-8 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold text-xs rounded-lg transition cursor-pointer"
           >
-            執行 / 搜尋「關鍵字」
+            執行 / 搜尋「運行結果」
           </button>
         </div>
       </div>
@@ -172,16 +181,58 @@
         <h3 class="font-bold text-sm text-slate-100">貼上網頁 HTML 原始碼</h3>
         <button onclick="closePasteModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
       </div>
-      <div class="p-4 flex-1 min-h-0 flex flex-col">
+      <div class="p-4 flex-1 min-h-0 flex flex-col gap-2">
+        <div class="flex justify-end">
+          <button onclick="pasteFromClipboard()" class="px-3 py-1 rounded bg-sky-600/20 border border-sky-500/40 text-sky-300 text-xs hover:bg-sky-600/30">
+            📋 從剪貼簿一鍵貼上
+          </button>
+        </div>
         <textarea
           id="pasteTextarea"
           placeholder="請在此貼上完整的 <!DOCTYPE html> ... 原始碼"
-          class="w-full h-64 bg-slate-950 border border-slate-700 rounded-lg p-3 font-mono text-xs text-emerald-300 focus:outline-none select-text"
+          class="w-full h-60 bg-slate-950 border border-slate-700 rounded-lg p-3 font-mono text-xs text-emerald-300 focus:outline-none select-text"
         ></textarea>
       </div>
       <div class="px-4 py-3 border-t border-slate-800 flex justify-end gap-2">
         <button onclick="closePasteModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs">取消</button>
-        <button onclick="confirmPasteHtml()" class="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs">載入並分析程式碼</button>
+        <button onclick="confirmPasteHtml()" class="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-medium text-xs">載入並分析運行結果</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 書籤小工具（Bookmarklet）擷取器彈窗 -->
+  <div id="bookmarkletModal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-xl w-full max-w-xl flex flex-col max-h-[88dvh] shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="font-bold text-sm text-amber-400">💉 平板網頁「書籤擷取器」設定</h3>
+        <button onclick="closeBookmarkletModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-3 text-xs text-slate-300 leading-relaxed">
+        <p class="text-slate-200 font-medium">
+          當老師的網頁需要登入帳號才能看時，只要在平板瀏覽器建立這個書籤，點一下就能把該網頁**執行後的完整 HTML** 複製帶回來修改：
+        </p>
+        <ol class="list-decimal list-inside space-y-1.5 text-slate-300">
+          <li>點擊下方「<strong>複製書籤程式碼</strong>」按鈕。</li>
+          <li>在平板瀏覽器隨便把目前網頁加入書籤，名稱取為「<strong>擷取網頁碼</strong>」。</li>
+          <li>編輯該書籤，把原本的「網址」刪除，貼上剛才複製的程式碼並儲存。</li>
+          <li>打開老師需要登入的網頁後，點擊書籤列的「<strong>擷取網頁碼</strong>」，看到提示後切回本工具按「<strong>貼上源碼</strong>」即可！</li>
+        </ol>
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-2.5">
+          <textarea
+            id="bookmarkletCodeBox"
+            readonly
+            rows="3"
+            class="w-full bg-transparent font-mono text-[11px] text-amber-300 resize-none focus:outline-none select-text"
+          ></textarea>
+        </div>
+        <div class="flex justify-end">
+          <button
+            onclick="copyBookmarkletCode()"
+            class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
+          >
+            📋 複製書籤程式碼
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -241,6 +292,8 @@
 </body>
 </html>`;
 
+    const BOOKMARKLET_SCRIPT = `javascript:(function(){const h='<!DOCTYPE html>\\n'+document.documentElement.outerHTML;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(h).then(()=>alert('✅ 已擷取本頁執行後的完整 HTML（共 '+h.length+' 字）！請切回修改器點「貼上源碼」。')).catch(()=>prompt('請全選複製以下程式碼：',h));}else{prompt('請全選複製以下程式碼：',h);}})();`;
+
     let currentHtml = DEFAULT_HTML;
     let historyStack = [];
     let detectedBlocks = [];
@@ -270,60 +323,119 @@
     }
 
     // ==========================================
-    // 3. 網頁解析、智慧用途推論與純淨預覽渲染
+    // 3. 真實運行後效果檢測引擎（Runtime DOM & ComputedStyle 分析）
     // ==========================================
-    function inferElementPurpose(el) {
-      const tag = el.tagName.toLowerCase();
-      const cls = (el.className && typeof el.className === 'string') ? el.className.toLowerCase() : '';
-      const id = (el.id || '').toLowerCase();
-      const text = (el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ');
-      const shortText = text.length > 16 ? text.slice(0, 16) + '…' : text;
+    function describeRgbColor(rgbStr) {
+      if (!rgbStr || rgbStr === 'transparent' || rgbStr === 'rgba(0, 0, 0, 0)') return null;
+      const m = rgbStr.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+      if (!m) return rgbStr;
+      const r = parseInt(m[1], 10), g = parseInt(m[2], 10), b = parseInt(m[3], 10);
+      if (r > 240 && g > 240 && b > 240) return '白色';
+      if (r < 30 && g < 30 && b < 30) return '黑色';
+      if (Math.abs(r - g) < 15 && Math.abs(g - b) < 15) return r > 150 ? '淺灰色' : '深灰色';
+      if (b > r + 40 && b > g + 20) return b > 180 ? '亮藍色' : '深藍色';
+      if (r > g + 40 && r > b + 40) return r > 200 ? '紅色' : '深紅色';
+      if (g > r + 30 && g > b + 30) return '綠色';
+      if (r > 200 && g > 160 && b < 100) return '黃/橘色';
+      if (r > 130 && b > 130 && g < 110) return '紫色';
+      return `rgb(${r},${g},${b})`;
+    }
 
-      if (tag === 'header' || cls.includes('header') || id.includes('header')) {
-        return `頁首導覽區${shortText ? `（「${shortText}」）` : ''}`;
+    function analyzeRuntimeEffect(liveEl, win) {
+      const tag = liveEl.tagName.toLowerCase();
+      const cs = win.getComputedStyle(liveEl);
+      const rect = liveEl.getBoundingClientRect();
+      const rawText = (liveEl.innerText || liveEl.textContent || '').trim().replace(/\s+/g, ' ');
+      const shortText = rawText.length > 20 ? rawText.slice(0, 20) + '…' : rawText;
+
+      // 1. 檢測可見性狀態
+      const isHidden = cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0 || (rect.width === 0 && rect.height === 0 && tag !== 'script');
+      if (isHidden) {
+        return {
+          summary: `【目前隱藏中】在畫面上不可見${shortText ? `（原內容：「${shortText}」）` : ''}`,
+          runtimeDetail: '運行後套用了隱藏樣式，使用者在畫面上看不到此區塊。',
+          visibleText: rawText,
+          isHidden: true
+        };
       }
-      if (tag === 'nav' || cls.includes('nav')) {
-        return `導覽選單列（包含 ${el.querySelectorAll('a').length} 個連結）`;
+
+      // 2. 檢測外觀顏色與排版
+      const bgDesc = describeRgbColor(cs.backgroundColor);
+      const fgDesc = describeRgbColor(cs.color);
+      const styleHints = [];
+      if (bgDesc) styleHints.push(`${bgDesc}底色`);
+      if (fgDesc && !bgDesc) styleHints.push(`${fgDesc}文字`);
+      if (cs.textAlign === 'center') styleHints.push('置中對齊');
+      if (cs.display === 'flex' || cs.display === 'grid') styleHints.push('橫向/網格並排');
+
+      const styleTag = styleHints.length > 0 ? `（${styleHints.join('、')}）` : '';
+
+      // 3. 依元素實際運行角色與互動行為產生「使用後作用」說明
+      let roleAction = '';
+      let runtimeDetail = '';
+
+      if (tag === 'header') {
+        roleAction = `頁首橫幅：顯示網站標題與導覽區${shortText ? `「${shortText}」` : ''}${styleTag}`;
+        runtimeDetail = `運行後固定在頁面最上方作為頁首導覽列，實際顯示文字為「${rawText || '無'}」。`;
+      } else if (tag === 'nav') {
+        const links = Array.from(liveEl.querySelectorAll('a')).map(a => a.innerText.trim()).filter(Boolean);
+        roleAction = `導覽選單：產生 ${links.length} 個可點擊切換頁面的選單項目${links.length ? `（${links.slice(0, 3).join('、')}）` : ''}`;
+        runtimeDetail = `運行後呈現一排導覽連結，點擊可跳轉至對應區塊或頁面。`;
+      } else if (tag === 'footer') {
+        roleAction = `頁尾資訊欄：在頁面底部顯示版權或聯絡資訊「${shortText}」${styleTag}`;
+        runtimeDetail = `運行後顯示在網頁最底端，提供版權宣告或補充說明。`;
+      } else if (/^h[1-6]$/.test(tag)) {
+        roleAction = `主/副標題（${cs.fontSize}）：醒目展示「${shortText}」${styleTag}`;
+        runtimeDetail = `運行後以 ${cs.fontSize} 字體大小呈現標題「${rawText}」，用來標示段落重點。`;
+      } else if (tag === 'button' || (tag === 'input' && ['button', 'submit'].includes(liveEl.type))) {
+        const label = rawText || liveEl.value || '按鈕';
+        const onclickCode = liveEl.getAttribute('onclick') || '';
+        let clickEffect = '點擊可觸發互動事件';
+        if (onclickCode.includes('alert')) {
+          const alertMsg = onclickCode.match(/alert\(['"](.+?)['"]\)/);
+          clickEffect = alertMsg ? `點擊會跳出提示視窗「${alertMsg[1]}」` : '點擊會跳出提示視窗';
+        } else if (liveEl.type === 'submit' || liveEl.closest('form')) {
+          clickEffect = '點擊會送出表單資料';
+        }
+        roleAction = `互動按鈕「${label}」：${clickEffect}${styleTag}`;
+        runtimeDetail = `運行後在畫面上產生可點擊按鈕「${label}」，${clickEffect}。`;
+      } else if (tag === 'a') {
+        const href = liveEl.getAttribute('href') || '#';
+        const linkTarget = href.startsWith('#') ? `跳轉至本頁「${href}」位置` : `前往網址 ${href}`;
+        roleAction = `超連結「${shortText || href}」：點擊後${linkTarget}${styleTag}`;
+        runtimeDetail = `運行後成為可點擊文字連結，點擊會${linkTarget}。`;
+      } else if (tag === 'img') {
+        const alt = liveEl.getAttribute('alt') || '圖片';
+        const loaded = liveEl.complete && liveEl.naturalWidth > 0;
+        roleAction = `顯示圖片「${alt}」：${loaded ? `已正常載入（${Math.round(rect.width)}×${Math.round(rect.height)}px）` : '圖片載入中或路徑無效'}`;
+        runtimeDetail = `運行後在畫面上渲染一張圖片（說明：${alt}）。`;
+      } else if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+        const ph = liveEl.getAttribute('placeholder') || liveEl.name || '欄位';
+        const val = liveEl.value ? `，目前內容為「${liveEl.value}」` : '';
+        roleAction = `輸入欄位（${ph}）：供使用者在畫面上輸入資料${val}`;
+        runtimeDetail = `運行後產生可打字/選擇的表單輸入框（提示文字：${ph}）。`;
+      } else if (tag === 'p') {
+        roleAction = `內文說明段：呈現文字「${shortText}」${styleTag}`;
+        runtimeDetail = `運行後在畫面上顯示完整段落文字：「${rawText}」。`;
+      } else if (tag === 'ul' || tag === 'ol') {
+        roleAction = `條列清單：將 ${liveEl.children.length} 個項目依序排列顯示`;
+        runtimeDetail = `運行後以項目符號/編號列出 ${liveEl.children.length} 筆資料。`;
+      } else if (tag === 'table') {
+        roleAction = `資料表格：以欄列格線呈現 ${liveEl.querySelectorAll('tr').length} 列數據`;
+        runtimeDetail = `運行後渲染結構化表格，方便對照多筆資料。`;
+      } else {
+        const cls = (liveEl.className && typeof liveEl.className === 'string') ? liveEl.className.toLowerCase() : '';
+        const boxName = cls.includes('hero') ? '主視覺看板' : (cls.includes('card') ? '資訊卡片' : '排版區塊');
+        roleAction = `${boxName}：包覆並呈現「${shortText || '子元件'}」${styleTag}`;
+        runtimeDetail = `運行後作為${boxName}容器，實際在畫面上顯示的內容為：「${rawText || '圖片/表單元件'}」。`;
       }
-      if (tag === 'footer' || cls.includes('footer')) {
-        return `頁尾版權與資訊區${shortText ? `（「${shortText}」）` : ''}`;
-      }
-      if (/^h[1-6]$/.test(tag)) {
-        const level = tag[1];
-        return `第 ${level} 層標題「${shortText || '無文字'}」`;
-      }
-      if (tag === 'p') {
-        return `內文段落「${shortText || '空白段落'}」`;
-      }
-      if (tag === 'button' || (tag === 'a' && (cls.includes('btn') || cls.includes('button'))) || (tag === 'input' && ['button', 'submit'].includes(el.type))) {
-        return `互動按鈕「${shortText || el.value || '按鈕'}」`;
-      }
-      if (tag === 'a') {
-        return `超連結「${shortText || el.getAttribute('href') || '連結'}」`;
-      }
-      if (tag === 'img') {
-        const alt = el.getAttribute('alt') || '未命名圖片';
-        return `圖片元件（${alt}）`;
-      }
-      if (tag === 'input' || tag === 'textarea' || tag === 'select') {
-        const ph = el.getAttribute('placeholder') || el.name || '表單欄位';
-        return `表單輸入框（${ph}）`;
-      }
-      if (tag === 'form') {
-        return `互動表單區塊`;
-      }
-      if (tag === 'ul' || tag === 'ol') {
-        return `項目清單（共 ${el.children.length} 項）`;
-      }
-      if (tag === 'table') {
-        return `資料表格（共 ${el.querySelectorAll('tr').length} 列）`;
-      }
-      if (tag === 'section' || tag === 'article' || tag === 'main' || tag === 'div') {
-        if (cls.includes('hero') || cls.includes('banner')) return `主視覺橫幅區塊`;
-        if (cls.includes('card')) return `資訊卡片區塊${shortText ? `（「${shortText}」）` : ''}`;
-        return `內容容器區塊${shortText ? `（「${shortText}」）` : ''}`;
-      }
-      return `網頁元件 <${tag}>${shortText ? `（「${shortText}」）` : ''}`;
+
+      return {
+        summary: roleAction,
+        runtimeDetail,
+        visibleText: rawText,
+        isHidden: false
+      };
     }
 
     function analyzeAndRender(pushChatNotice = false, noticeText = '') {
@@ -345,34 +457,71 @@
         return true;
       });
 
-      detectedBlocks = [];
+      // 先為每個區塊分配嚴格進位編號
+      const codeMap = [];
       filteredNodes.forEach((el, idx) => {
         const code = generateBlockCode(idx);
         el.setAttribute('data-ai-block', code);
-        const fullText = (el.innerText || el.textContent || el.getAttribute('alt') || el.getAttribute('placeholder') || '').trim().replace(/\s+/g, ' ');
-        detectedBlocks.push({
-          code,
-          tag: el.tagName.toLowerCase(),
-          purpose: inferElementPurpose(el),
-          fullText,
-          previewText: fullText.slice(0, 32)
-        });
+        codeMap.push({ code, tag: el.tagName.toLowerCase() });
       });
 
-      const internalSerialized = '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
-      currentHtml = internalSerialized;
-
-      const frame = document.getElementById('previewFrame');
-      frame.srcdoc = getCleanHtmlString(currentHtml);
-
+      currentHtml = '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
       document.getElementById('codeViewer').value = getCleanHtmlString(currentHtml);
-      document.getElementById('blockCountBadge').textContent = `${detectedBlocks.length} 區塊`;
       document.getElementById('undoBtn').disabled = historyStack.length === 0;
 
-      if (pushChatNotice && noticeText) {
-        chatMessages.push({ role: 'ai', text: noticeText, time: getNowTime() });
-      }
-      renderChatPanel();
+      // 寫入帶有追蹤屬性的 HTML 到 iframe 讓瀏覽器實際執行渲染，再讀取真實運行後結果
+      const frame = document.getElementById('previewFrame');
+      frame.onload = () => {
+        try {
+          const liveDoc = frame.contentDocument || frame.contentWindow.document;
+          const liveWin = frame.contentWindow;
+
+          detectedBlocks = codeMap.map(item => {
+            const liveEl = liveDoc.querySelector(`[data-ai-block="${item.code}"]`);
+            if (!liveEl) {
+              return {
+                code: item.code,
+                tag: item.tag,
+                purpose: `網頁元件 <${item.tag}>`,
+                runtimeDetail: '元件已載入',
+                fullText: '',
+                isHidden: false
+              };
+            }
+            const effect = analyzeRuntimeEffect(liveEl, liveWin);
+            // 檢測完畢後立刻移除 iframe 內的屬性，保持預覽畫面與 DOM 乾淨
+            liveEl.removeAttribute('data-ai-block');
+            return {
+              code: item.code,
+              tag: item.tag,
+              purpose: effect.summary,
+              runtimeDetail: effect.runtimeDetail,
+              fullText: `${effect.visibleText} ${effect.summary} ${effect.runtimeDetail}`,
+              visibleText: effect.visibleText,
+              isHidden: effect.isHidden
+            };
+          });
+        } catch (err) {
+          // 備援解析
+          detectedBlocks = codeMap.map(item => ({
+            code: item.code,
+            tag: item.tag,
+            purpose: `網頁區塊 <${item.tag}>`,
+            runtimeDetail: '已渲染於預覽畫面中',
+            fullText: item.tag,
+            visibleText: '',
+            isHidden: false
+          }));
+        }
+
+        document.getElementById('blockCountBadge').textContent = `${detectedBlocks.length} 區塊`;
+        if (pushChatNotice && noticeText) {
+          chatMessages.push({ role: 'ai', text: noticeText, time: getNowTime() });
+        }
+        renderChatPanel();
+      };
+
+      frame.srcdoc = currentHtml;
     }
 
     function getCleanHtmlString(rawHtml) {
@@ -383,27 +532,26 @@
     }
 
     // ==========================================
-    // 4. 智慧模糊比對搜尋引擎（「###」關鍵字查找最接近區塊）
+    // 4. 智慧模糊比對搜尋引擎（「###」搜尋運行後結果）
     // ==========================================
     function findClosestBlocks(keyword, limit = 3) {
       const kw = keyword.trim().toLowerCase();
       if (!kw) return [];
 
       const scored = detectedBlocks.map(block => {
-        const text = (block.fullText || '').toLowerCase();
+        const visible = (block.visibleText || '').toLowerCase();
         const purpose = (block.purpose || '').toLowerCase();
-        const combined = `${text} ${purpose}`;
+        const detail = (block.runtimeDetail || '').toLowerCase();
+        const combined = `${visible} ${purpose} ${detail}`;
         let score = 0;
 
-        if (text === kw) {
-          score += 120; // 完全吻合最高分
-        } else if (text.includes(kw)) {
-          // 包含完整關鍵字，越短越精準（避免整頁大容器分數高於具體標題/按鈕）
-          score += 80 + Math.max(0, 30 - Math.min(30, text.length - kw.length));
-        } else if (purpose.includes(kw)) {
-          score += 65;
+        if (visible === kw) {
+          score += 130;
+        } else if (visible.includes(kw)) {
+          score += 85 + Math.max(0, 30 - Math.min(30, visible.length - kw.length));
+        } else if (purpose.includes(kw) || detail.includes(kw)) {
+          score += 70;
         } else {
-          // 計算字元重疊度與連續子字串相似度
           let matchedChars = 0;
           for (const ch of kw) {
             if (combined.includes(ch)) matchedChars++;
@@ -411,14 +559,12 @@
           if (matchedChars > 0) {
             score += Math.round((matchedChars / kw.length) * 45);
           }
-          // 雙字詞組 bonus
           for (let i = 0; i < kw.length - 1; i++) {
             const bigram = kw.slice(i, i + 2);
             if (combined.includes(bigram)) score += 15;
           }
         }
 
-        // 具體葉節點元素（標題、按鈕、段落、連結）優先於外層大容器
         if (['h1', 'h2', 'h3', 'h4', 'button', 'a', 'p', 'strong', 'span'].includes(block.tag)) {
           score += 10;
         }
@@ -442,7 +588,7 @@
       html += `
         <div class="bg-slate-800/90 border border-slate-700 rounded-xl p-2 space-y-1.5">
           <div class="flex items-center justify-between">
-            <span class="text-[11px] font-bold text-sky-400">📋 偵測到的網頁區塊（點擊帶入編號）</span>
+            <span class="text-[11px] font-bold text-sky-400">📋 網頁運行後區塊與實際作用</span>
           </div>
           <div class="space-y-1 max-h-52 overflow-y-auto chat-scroll pr-0.5">
             ${detectedBlocks.length === 0
@@ -501,7 +647,7 @@
 
     function fillSearchSample() {
       const input = document.getElementById('commandInput');
-      input.value = '「課程」';
+      input.value = '「按鈕」';
       input.focus();
       input.setSelectionRange(1, 3);
     }
@@ -522,7 +668,7 @@
     }
 
     // ==========================================
-    // 6. 升級版 AI 語意判斷、搜尋定位與程式碼修改引擎
+    // 6. 離線內建 AI 語意判斷、運行結果搜尋與程式碼修改引擎
     // ==========================================
     const COLOR_MAP = {
       '紅色': '#ef4444', '紅': '#ef4444', '深紅': '#991b1b', '粉紅': '#f472b6', '粉色': '#fbcfe8',
@@ -552,7 +698,7 @@
       chatMessages.push({ role: 'user', text: rawCmd, time: getNowTime() });
       input.value = '';
 
-      // 【新功能】純搜尋模式：當使用者輸入「###」（只包含引號與關鍵字）時，跳出最接近的結果
+      // 【模式一】輸入「###」搜尋網頁運行後的實際結果與對應編號
       const pureQuoteSearchMatch = rawCmd.match(/^「(.+?)」$/);
       if (pureQuoteSearchMatch) {
         const keyword = pureQuoteSearchMatch[1];
@@ -561,14 +707,14 @@
         if (matches.length === 0) {
           chatMessages.push({
             role: 'ai',
-            text: `🔍 找不到與「${keyword}」相關的區塊，請換個關鍵字試試！`,
+            text: `🔍 檢測目前運行後的網頁畫面，找不到與「${keyword}」相符的結果，請換個關鍵字試試！`,
             time: getNowTime()
           });
         } else {
           const best = matches[0];
           const resultHtml = `
             <div class="space-y-1.5">
-              <div class="text-sky-300 font-bold">🔍 搜尋「${escapeHtml(keyword)}」最接近的結果：</div>
+              <div class="text-sky-300 font-bold">🔍 搜尋「${escapeHtml(keyword)}」的運行後結果：</div>
               ${matches.map((m, i) => `
                 <button
                   onclick="selectBlockCode('${m.code}')"
@@ -577,9 +723,10 @@
                   <span class="shrink-0 px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 font-mono text-[10px] font-bold">
                     ${m.code}
                   </span>
-                  <div class="min-w-0 flex-1">
-                    <div class="text-[11px] text-slate-100 leading-tight break-all">${escapeHtml(m.purpose)}</div>
-                    ${i === 0 ? `<div class="text-[10px] text-amber-300 mt-0.5">★ 最相符（點擊直接帶入修改）</div>` : ''}
+                  <div class="min-w-0 flex-1 space-y-0.5">
+                    <div class="text-[11px] text-slate-100 font-medium leading-tight break-all">${escapeHtml(m.purpose)}</div>
+                    <div class="text-[10px] text-emerald-300/90 leading-tight break-all">▶ 運行效果：${escapeHtml(m.runtimeDetail)}</div>
+                    ${i === 0 ? `<div class="text-[10px] text-amber-300">★ 最接近（點擊帶入編號修改）</div>` : ''}
                   </div>
                 </button>
               `).join('')}
@@ -588,15 +735,45 @@
           chatMessages.push({
             role: 'ai',
             html: resultHtml,
-            text: `找到最接近的區塊：${best.code}`,
+            text: `找到最接近的運行結果：${best.code}`,
             time: getNowTime()
           });
-          document.getElementById('statusIndicator').textContent = `搜尋「${keyword}」→ 最接近區塊為 ${best.code}`;
+          document.getElementById('statusIndicator').textContent = `搜尋「${keyword}」→ 最接近為 ${best.code}（${best.purpose}）`;
         }
         renderChatPanel();
         return;
       }
 
+      // 【模式二】單獨輸入編號（例如只輸入 0A2）查詢該區塊運行後的作用
+      const pureCodeInspectMatch = rawCmd.match(/^((?:10|[0-9])[A-Za-z](?:10|[0-9]))$/);
+      if (pureCodeInspectMatch) {
+        const code = pureCodeInspectMatch[1];
+        const found = detectedBlocks.find(b => b.code === code);
+        if (found) {
+          chatMessages.push({
+            role: 'ai',
+            html: `
+              <div class="space-y-1">
+                <div class="font-bold text-amber-300">📌 區塊 ${found.code}（&lt;${found.tag}&gt;）運行分析：</div>
+                <div class="text-slate-100">${escapeHtml(found.purpose)}</div>
+                <div class="text-emerald-300 text-[10px]">▶ 實際效果：${escapeHtml(found.runtimeDetail)}</div>
+              </div>
+            `,
+            text: `${found.code}：${found.purpose}`,
+            time: getNowTime()
+          });
+        } else {
+          chatMessages.push({
+            role: 'ai',
+            text: `找不到編號「${code}」，請注意大小寫區分（例如 0A0 與 0a0 不同）。`,
+            time: getNowTime()
+          });
+        }
+        renderChatPanel();
+        return;
+      }
+
+      // 【模式三】執行程式碼修改指令
       const parser = new DOMParser();
       const doc = parser.parseFromString(currentHtml, 'text/html');
 
@@ -807,7 +984,7 @@
         historyStack.pop();
         chatMessages.push({
           role: 'ai',
-          text: `我收到「${rawCmd}」，若要搜尋區塊請輸入「關鍵字」（例如：「課程」）；若要修改請輸入：${targetCode || '0A1'} 改成「新標題」 背景改淺藍`,
+          text: `我收到「${rawCmd}」。若要搜尋運行結果請輸入「關鍵字」（例如：「按鈕」）；若要修改請輸入：${targetCode || '0A1'} 改成「新標題」 背景改淺藍`,
           time: getNowTime()
         });
         renderChatPanel();
@@ -815,14 +992,40 @@
       }
 
       currentHtml = '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
-      const summary = `✅ 已針對 [${targetCode || '全頁'}] 完成修改：${actionsDone.join('、')}。`;
+      const summary = `✅ 已針對 [${targetCode || '全頁'}] 完成修改並重新檢測運行畫面：${actionsDone.join('、')}。`;
       document.getElementById('statusIndicator').textContent = summary;
       analyzeAndRender(true, summary);
     }
 
     // ==========================================
-    // 7. 強化版公開網址抓取引擎（支援 GitHub API + 五重備援通道）
+    // 7. 網址與 Google 搜尋二合一處理 + 多通道公開網址抓取
     // ==========================================
+    function handleUrlOrSearch() {
+      const inputVal = document.getElementById('urlInput').value.trim();
+      if (!inputVal) {
+        alert('請輸入老師的網頁網址，或輸入關鍵字進行 Google 搜尋！');
+        return;
+      }
+
+      // 判斷是否為網址（含 http://、https:// 或常見網域結構如 github.com/...）
+      const looksLikeUrl = /^https?:\/\//i.test(inputVal) || (/^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(\/|$)/.test(inputVal) && !/\s/.test(inputVal));
+
+      if (!looksLikeUrl) {
+        // 當成搜尋關鍵字，另開 Google 搜尋分頁
+        const googleSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(inputVal)}`;
+        window.open(googleSearchUrl, '_blank', 'noopener');
+        chatMessages.push({
+          role: 'ai',
+          text: `🔎 已為您另開 Google 搜尋「${inputVal}」。找到目標網頁後，可使用「書籤擷取器」一鍵複製程式碼貼回這裡修改！`,
+          time: getNowTime()
+        });
+        renderChatPanel();
+        return;
+      }
+
+      loadFromUrl(inputVal);
+    }
+
     function parseGitHubInfo(url) {
       try {
         const u = new URL(url);
@@ -867,13 +1070,8 @@
       }
     }
 
-    async function loadFromUrl() {
-      const urlInput = document.getElementById('urlInput');
-      let rawUrl = urlInput.value.trim();
-      if (!rawUrl) {
-        alert('請先在上方輸入老師的網頁網址！');
-        return;
-      }
+    async function loadFromUrl(inputUrl) {
+      let rawUrl = inputUrl.trim();
       if (!/^https?:\/\//i.test(rawUrl)) rawUrl = 'https://' + rawUrl;
 
       const btn = document.getElementById('openUrlBtn');
@@ -987,10 +1185,10 @@
       btn.textContent = '開啟連結';
 
       if (!fetchedHtml) {
-        status.textContent = '無法直接讀取（網站可能設為私人/需登入），請改用「貼上源碼」';
+        status.textContent = '無法直接讀取（網站需登入或私人專案），請使用「書籤擷取器」或「貼上源碼」';
         chatMessages.push({
           role: 'ai',
-          text: '⚠️ 已嘗試 GitHub API 與 5 個公開網頁抓取通道仍無法取得內容。這通常代表該網頁是「私人（Private）專案」或「需要學校帳號登入」。請在另一個分頁登入後複製原始碼，再點上方「貼上源碼」即可正常修改！',
+          text: '⚠️ 此網址無法直接從外部抓取（可能為私人專案或需登入）。建議點擊上方「書籤擷取器」，在平板瀏覽器點一下書籤就能把網頁執行後的原始碼帶回來！',
           time: getNowTime()
         });
         renderChatPanel();
@@ -1007,13 +1205,47 @@
 
       historyStack.push(currentHtml);
       currentHtml = '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
-      status.textContent = `已透過「${sourceMethod}」成功載入網頁`;
-      analyzeAndRender(true, `🎉 已透過【${sourceMethod}】成功載入網頁並編排所有區塊編號！可輸入「關鍵字」搜尋或直接修改。`);
+      status.textContent = `已透過「${sourceMethod}」載入並檢測實際運行畫面`;
+      analyzeAndRender(true, `🎉 已透過【${sourceMethod}】載入網頁並檢測每個區塊執行後的實際作用！`);
     }
 
     // ==========================================
-    // 8. 下載純淨原始代碼、復原、貼上源碼與分頁切換
+    // 8. 書籤擷取器、下載純淨原始代碼、復原、貼上源碼與分頁切換
     // ==========================================
+    function openBookmarkletModal() {
+      document.getElementById('bookmarkletCodeBox').value = BOOKMARKLET_SCRIPT;
+      document.getElementById('bookmarkletModal').classList.remove('hidden');
+    }
+
+    function closeBookmarkletModal() {
+      document.getElementById('bookmarkletModal').classList.add('hidden');
+    }
+
+    async function copyBookmarkletCode() {
+      try {
+        await navigator.clipboard.writeText(BOOKMARKLET_SCRIPT);
+        alert('✅ 已複製「書籤擷取器」程式碼！請貼到平板瀏覽器的書籤網址欄位中。');
+      } catch (e) {
+        const box = document.getElementById('bookmarkletCodeBox');
+        box.select();
+        document.execCommand('copy');
+        alert('✅ 已複製書籤程式碼！');
+      }
+    }
+
+    async function pasteFromClipboard() {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text) {
+          document.getElementById('pasteTextarea').value = text;
+        } else {
+          alert('剪貼簿目前沒有文字內容。');
+        }
+      } catch (e) {
+        alert('瀏覽器阻擋自動讀取剪貼簿，請直接在下方框內長按並點選「貼上」。');
+      }
+    }
+
     function downloadCleanHtml() {
       const cleanCode = getCleanHtmlString(currentHtml);
       const blob = new Blob([cleanCode], { type: 'text/html;charset=utf-8' });
@@ -1031,7 +1263,7 @@
     function undoChange() {
       if (historyStack.length === 0) return;
       currentHtml = historyStack.pop();
-      analyzeAndRender(true, '↩️ 已復原至上一步修改狀態。');
+      analyzeAndRender(true, '↩️ 已復原至上一步狀態並重新檢測運行結果。');
     }
 
     function switchLeftTab(tab) {
@@ -1057,7 +1289,7 @@
     function applyManualCodeEdit() {
       historyStack.push(currentHtml);
       currentHtml = document.getElementById('codeViewer').value;
-      analyzeAndRender(true, '📝 已同步手動編輯的 HTML 原始碼並更新區塊分析。');
+      analyzeAndRender(true, '📝 已同步手動編輯的 HTML 原始碼並重新分析運行效果。');
     }
 
     function openPasteModal() {
@@ -1075,7 +1307,7 @@
       historyStack.push(currentHtml);
       currentHtml = val;
       closePasteModal();
-      analyzeAndRender(true, '📥 已載入手動貼上的網頁原始碼並完成區塊編號！');
+      analyzeAndRender(true, '📥 已載入網頁原始碼並檢測每個區塊執行後的實際作用！');
     }
 
     function escapeHtml(str) {
@@ -1094,7 +1326,7 @@
     window.addEventListener('DOMContentLoaded', () => {
       chatMessages.push({
         role: 'ai',
-        text: '你好！現在只要輸入「關鍵字」（例如：「課程」），就會在聊天室跳出最接近的區塊編號與結果；點擊結果卡片即可直接修改！',
+        text: '你好！我已自動檢測網頁執行後的實際作用。你可以輸入「關鍵字」（例如：「按鈕」）搜尋運行後結果，或直接輸入編號（例如：0A3）查看該段程式碼的作用與修改！',
         time: getNowTime()
       });
       analyzeAndRender(false);
